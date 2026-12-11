@@ -58,6 +58,15 @@
     transition:opacity .7s ease,visibility .7s;
   }
   #startVeil{background:radial-gradient(120% 100% at 50% 40%, rgba(5,8,14,.66), rgba(2,4,8,.93));}
+  /* 结算：上半透一点，让点亮的树透出来；下半实，压住文字 */
+  #overVeil{
+    background:linear-gradient(to bottom,
+      rgba(3,6,11,.66) 0%,
+      rgba(3,6,11,.80) 30%,
+      rgba(3,6,11,.94) 52%,
+      rgba(3,6,11,.98) 76%,
+      rgba(2,4,8,.99) 100%);
+  }
   .veil.hide{opacity:0;visibility:hidden;pointer-events:none;}
   .veil .box{width:min(460px,84vw);text-align:center;padding:0 6px;transform:translateY(4.2vh);}
 
@@ -512,7 +521,7 @@ if (!window.THREE) {
         'void main(){',
         '  vL = aLit; vP = aPhase; vB = uBurst;',
         '  float pulse = 0.86 + 0.14 * sin(uTime * 2.3 + aPhase * 6.2832);',
-        '  float sz = mix(0.18, 0.60 * pulse, aLit) + uBurst * 0.55;',
+        '  float sz = mix(0.18, 0.54 * pulse, aLit) + uBurst * 0.34;',
         '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
         '  gl_PointSize = clamp(sz * uScale / max(2.0, -mv.z), 1.6, 26.0);',
         '  gl_Position = projectionMatrix * mv;',
@@ -527,7 +536,7 @@ if (!window.THREE) {
         '  vec3 off = vec3(0.22, 0.14, 0.09);',
         '  vec3 on  = vec3(1.00, 0.76, 0.40);',
         '  vec3 col = mix(off, on, vL) * (0.88 + 0.80 * core);',
-        '  col += vec3(1.0, 0.94, 0.80) * vB * 1.4 * core;',
+        '  col += vec3(1.0, 0.94, 0.80) * vB * 0.85 * core;',
         '  float a = mix(0.16, 0.98, vL) * smoothstep(0.25, 0.01, r2);',
         '  gl_FragColor = vec4(col, a);',
         '}'
@@ -785,7 +794,7 @@ if (!window.THREE) {
   var coalMesh, coalCore;
   (function buildCoal() {
     var geo = new THREE.BoxGeometry(0.36, 0.36, 0.36);
-    var mat = new THREE.MeshBasicMaterial({ color: 0x241915, fog: true });
+    var mat = new THREE.MeshBasicMaterial({ color: 0x3B2921, fog: true });
     coalMesh = new THREE.InstancedMesh(geo, mat, COAL_MAX);
     coalMesh.frustumCulled = false;
     world.add(coalMesh);
@@ -1034,19 +1043,30 @@ if (!window.THREE) {
     updHUD(true);
   }
 
+  var _hud = { lit: -1, score: -1, combo: -1, low: null };
+  var elLit = document.getElementById('nLit');
+  var elScore = document.getElementById('nScore');
+  var elCombo = document.getElementById('combo');
+  var elFill = document.getElementById('tfill');
+  var elBar = document.getElementById('tbar');
+
   function updHUD(force) {
-    document.getElementById('nLit').textContent = String(G.lit);
-    document.getElementById('nScore').textContent = String(Math.round(G.score));
-    var cb = document.getElementById('combo');
-    if (G.combo >= 3) {
-      cb.textContent = '×' + G.combo;
-      cb.className = 'combo on';
-    } else {
-      cb.className = 'combo';
+    var sc = Math.round(G.score);
+    if (_hud.lit !== G.lit) { elLit.textContent = String(G.lit); _hud.lit = G.lit; }
+    if (_hud.score !== sc) { elScore.textContent = String(sc); _hud.score = sc; }
+    if (_hud.combo !== G.combo) {
+      _hud.combo = G.combo;
+      if (G.combo >= 3) {
+        elCombo.textContent = '×' + G.combo;
+        elCombo.className = 'combo on';
+      } else {
+        elCombo.className = 'combo';
+      }
     }
     var p = clamp(G.time / TIME_MAX, 0, 1);
-    document.getElementById('tfill').style.transform = 'scaleX(' + p.toFixed(4) + ')';
-    document.getElementById('tbar').className = 'tbar' + (p < 0.22 ? ' low' : '');
+    elFill.style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    var low = p < 0.22;
+    if (_hud.low !== low) { elBar.className = 'tbar' + (low ? ' low' : ''); _hud.low = low; }
   }
 
   // ---------- 生成 ----------
@@ -1128,6 +1148,8 @@ if (!window.THREE) {
       G.state = 'won';
       G.burstFlash = 1.0;
       G.overDelay = 2.3;
+      for (var ws = 0; ws < STAR_MAX; ws++) { stars[ws].alive = false; stars[ws].y = -999; }
+      for (var wc = 0; wc < COAL_MAX; wc++) { coals[wc].alive = false; coals[wc].y = -999; }
       winSound();
       for (var i = 0; i < 7; i++) {
         (function (d, i) {
@@ -1208,6 +1230,8 @@ if (!window.THREE) {
       G.targetX = clamp(G.targetX - PLAY_HALF * 0.22, -PLAY_HALF, PLAY_HALF);
     } else if (e.key === 'ArrowRight' || e.key === 'd') {
       G.targetX = clamp(G.targetX + PLAY_HALF * 0.22, -PLAY_HALF, PLAY_HALF);
+    } else if (e.key === 'm' || e.key === 'M') {
+      sndOn = !sndOn;
     } else if (e.key === ' ' && (G.state === 'ready')) {
       startGame();
       e.preventDefault();
