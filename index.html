@@ -200,6 +200,7 @@
     <div class="seg" id="themeSeg"></div>
     <button class="ico" id="btnHelp">玩 法</button>
     <button class="ico on" id="btnSound">♪</button>
+    <button class="ico" id="btnGame">点 灯</button>
   </div>
 
   <div class="title">
@@ -1526,6 +1527,11 @@
     this.className = 'ico' + (sndOn ? ' on' : '');
     this.textContent = sndOn ? '♪' : '♪̸';
     if (sndOn) { ensureAudio(); bell(660, 0.04, 0.4); }
+  });
+
+  document.getElementById('btnGame').addEventListener('click', function (e) {
+    e.stopPropagation();
+    location.href = 'game.html';
   });
 
   window.addEventListener('keydown', function (e) {

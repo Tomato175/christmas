@@ -1,0 +1,1554 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>点灯 · LIGHT THE TREE</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#04070D;overscroll-behavior:none;}
+  body{
+    font-family:Georgia,"Times New Roman","Songti SC","Source Han Serif SC",serif;
+    color:#F3EADB;-webkit-font-smoothing:antialiased;
+    user-select:none;-webkit-tap-highlight-color:transparent;
+    background:
+      radial-gradient(126% 84% at 50% 28%, #0c1526 0%, #070d18 46%, #04070d 74%, #020408 100%);
+  }
+  #c{display:block;width:100%;height:100%;touch-action:none;}
+
+  .vig{
+    position:fixed;inset:0;pointer-events:none;z-index:2;
+    background:
+      radial-gradient(118% 88% at 50% 44%, rgba(0,0,0,0) 30%, rgba(0,0,0,.26) 62%, rgba(0,0,0,.70) 100%),
+      linear-gradient(to bottom, rgba(3,5,10,.40), rgba(3,5,10,0) 22%, rgba(3,5,10,0) 68%, rgba(3,5,10,.58));
+  }
+
+  /* ---------- 顶部：时间条 + 数字 ---------- */
+  .hud{position:fixed;inset:0;pointer-events:none;z-index:3;opacity:0;transition:opacity .8s ease;}
+  body.playing .hud{opacity:1;}
+
+  .tbar{position:absolute;left:0;right:0;top:0;height:3px;background:rgba(243,234,219,.11);}
+  .tbar i{
+    display:block;height:100%;width:100%;transform-origin:left center;
+    background:linear-gradient(90deg,#FFCE86,#F0745A);
+    transition:transform .10s linear;
+  }
+  .tbar.low i{background:linear-gradient(90deg,#F0745A,#D8402A);}
+
+  .nums{
+    position:absolute;left:0;right:0;top:0;
+    display:flex;justify-content:space-between;align-items:flex-start;
+    padding:calc(14px + env(safe-area-inset-top)) 5.6vw 0;
+    font-family:ui-monospace,Menlo,Consolas,"Courier New",monospace;
+    font-size:10.5px;letter-spacing:.14em;color:#C6BBAA;
+  }
+  .nums b{color:#FFD79A;font-weight:400;}
+  .nums .r{text-align:right;}
+  .combo{
+    display:inline-block;margin-left:10px;color:#F0745A;
+    opacity:0;transform:translateY(2px);transition:opacity .18s,transform .18s;
+  }
+  .combo.on{opacity:1;transform:translateY(0);}
+
+  /* ---------- 覆层 ---------- */
+  .veil{
+    position:fixed;inset:0;z-index:6;display:flex;
+    align-items:center;justify-content:center;
+    background:radial-gradient(120% 100% at 50% 42%, rgba(5,8,14,.91), rgba(2,4,8,.978));
+    backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+    transition:opacity .7s ease,visibility .7s;
+  }
+  #startVeil{background:radial-gradient(120% 100% at 50% 40%, rgba(5,8,14,.66), rgba(2,4,8,.93));}
+  .veil.hide{opacity:0;visibility:hidden;pointer-events:none;}
+  .veil .box{width:min(460px,84vw);text-align:center;padding:0 6px;transform:translateY(4.2vh);}
+
+  .kicker{
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:9.5px;letter-spacing:.42em;text-indent:.42em;color:#8C8574;
+    margin-bottom:26px;
+  }
+  .h1{
+    font-style:italic;font-weight:400;line-height:.94;
+    font-size:clamp(40px,9.2vw,64px);letter-spacing:-.012em;color:#FFF6E8;
+    margin:0;
+  }
+  .h1 span{display:block;}
+  .sub{
+    margin:20px 0 0;font-size:12.5px;line-height:2.05;letter-spacing:.05em;color:#9A9282;
+  }
+  .sub em{font-style:italic;color:#E8C48F;}
+
+  .btn{
+    display:inline-block;margin:38px 7px 0;
+    font-family:inherit;font-size:12px;letter-spacing:.24em;text-indent:.24em;
+    color:#FFD79A;background:none;cursor:pointer;
+    border:1px solid rgba(255,196,120,.42);padding:15px 34px;
+    transition:background .3s,border-color .3s,color .3s;
+  }
+  .btn:hover,.btn:active{background:rgba(255,196,120,.10);border-color:rgba(255,196,120,.78);}
+  .btn.ghost{color:#A79C87;border-color:rgba(243,234,219,.28);font-size:11px;padding:13px 22px;}
+  .btn.ghost:hover,.btn.ghost:active{color:#C6BBAA;border-color:rgba(243,234,219,.34);background:rgba(243,234,219,.05);}
+
+  .how{
+    margin:30px auto 0;max-width:300px;
+    font-size:11px;line-height:2.3;letter-spacing:.04em;color:#7E7768;
+    border-top:1px solid rgba(243,234,219,.10);padding-top:18px;
+  }
+  .how b{color:#B8AC97;font-weight:400;}
+
+  /* ---------- 结算 ---------- */
+  .score{
+    font-family:ui-monospace,Menlo,Consolas,monospace;
+    font-size:clamp(52px,13vw,80px);line-height:1;color:#FFF6E8;
+    letter-spacing:-.02em;margin:0 0 2px;
+    display:flex;align-items:baseline;justify-content:center;gap:12px;
+  }
+  .score small{
+    font-size:12px;color:#9A9282;letter-spacing:.22em;text-indent:.22em;
+    font-family:inherit;
+  }
+  .verdict{
+    font-style:italic;font-size:15px;line-height:2.0;color:#F0CB96;margin:22px 0 0;
+    text-shadow:0 0 18px rgba(4,7,12,.9);
+  }
+  .stats{
+    margin:34px auto 0;display:flex;justify-content:center;gap:54px;
+    font-family:ui-monospace,Menlo,Consolas,monospace;font-size:10px;
+    letter-spacing:.14em;color:#A09781;
+  }
+  .stats b{display:block;font-size:21px;color:#FFD79A;font-weight:400;margin-bottom:9px;letter-spacing:0;}
+
+  /* ---------- 小屏 ---------- */
+  @media(max-width:760px){
+    .nums{font-size:9px;padding-top:calc(12px + env(safe-area-inset-top));}
+    .veil .box{width:min(420px,86vw);}
+    .sub{font-size:11.5px;line-height:2.0;}
+    .how{font-size:10px;line-height:2.15;margin-top:24px;padding-top:15px;}
+    .btn{margin-top:26px;padding:14px 26px;font-size:11px;letter-spacing:.18em;text-indent:.18em;}
+    .btn.ghost{font-size:10px;padding:12px 18px;}
+    .stats{gap:38px;font-size:9px;margin-top:26px;}
+    .stats b{font-size:16px;}
+    .kicker{margin-bottom:20px;font-size:9px;}
+  }
+  @media (prefers-reduced-motion: reduce){
+    .hud{transition:none;} .veil{transition:none;}
+  }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<div class="vig"></div>
+
+<div class="hud">
+  <div class="tbar" id="tbar"><i id="tfill"></i></div>
+  <div class="nums">
+    <div><b id="nLit">0</b> / 40 盏</div>
+    <div class="r"><b id="nScore">0</b><span class="combo" id="combo"></span></div>
+  </div>
+</div>
+
+<div class="veil" id="startVeil">
+  <div class="box">
+    <div class="kicker">A CHRISTMAS EVE</div>
+    <h1 class="h1"><span>点灯</span></h1>
+    <p class="sub">
+      这一夜，树还没有醒。<br>
+      接住落下来的光，<em>一盏一盏</em>，把它点亮。
+    </p>
+    <div class="how">
+      <b>移动</b> 接住星光 &nbsp;·&nbsp; 漏掉一颗就断连击<br>
+      <b>捡到煤块</b> 会熄掉三盏灯 &nbsp;·&nbsp; 时间是七十五秒
+    </div>
+    <button class="btn" id="btnStart">点 灯</button>
+  </div>
+</div>
+
+<div class="veil hide" id="overVeil">
+  <div class="box">
+    <div class="kicker" id="overKicker">THE TREE IS LIT</div>
+    <p class="score"><span id="nFinal">0</span><small>分</small></p>
+    <p class="verdict" id="verdict"></p>
+    <div class="stats">
+      <div><b id="sLit">0</b>盏点亮</div>
+      <div><b id="sCombo">0</b>最高连击</div>
+    </div>
+    <button class="btn" id="btnAgain">再 来 一 次</button>
+    <button class="btn ghost" id="btnBack">回到那棵树</button>
+  </div>
+</div>
+
+<script src="https://unpkg.com/three@0.128.0/build/three.min.js"></script>
+<script>
+if (!window.THREE) {
+  document.write('<scr' + 'ipt src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"><\/scr' + 'ipt>');
+}
+</script>
+<script>
+(function () {
+  'use strict';
+  if (!window.THREE) return;
+
+  var QS = location.search;
+  var IS_SMALL = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent)
+              || Math.min(window.innerWidth, window.innerHeight) < 560;
+  var HAS_TOUCH = ('ontouchstart' in window) || navigator.maxTouchPoints > 0;
+
+  // ---------- 可调数值 ----------
+  var TREE_R    = 3.55;
+  var TREE_H    = 11.40;
+  var TREE_Y    = -2.55;
+  var TREE_Z    = -5.0;
+  var PLAY_Z    =  2.0;
+  var LAMP_Y    = -3.85;
+  var FOV       = 50;
+
+  var LIGHT_N   = 40;
+  var TIME_MAX  = 75;
+  var CATCH_HALF = 0.94;      // 提灯横向接住的半径
+  var CATCH_LINE_OFF = 0.46;  // 判定线在提灯中心上方多少
+
+  var TONE_COLORS = [
+    0xE08A3C, 0xF0A94E, 0xFFC46B, 0xFFE0A8, 0xFFF3DC
+  ];
+
+  // ---------- 稳定的伪随机：每次刷新树形一致 ----------
+  var _seed = 20261225;
+  function rnd() {
+    _seed = (_seed * 1664525 + 1013904223) & 0x7fffffff;
+    return _seed / 0x7fffffff;
+  }
+  function rr(a, b) { return a + (b - a) * rnd(); }
+  function clamp(v, a, b) { return v < a ? a : (v > b ? b : v); }
+
+  // ============================================================
+  //  渲染器 / 场景 / 相机
+  // ============================================================
+  var canvas = document.getElementById('c');
+  var renderer = new THREE.WebGLRenderer({
+    canvas: canvas, antialias: !IS_SMALL, alpha: true, powerPreference: 'high-performance'
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, IS_SMALL ? 1.6 : 2));
+  renderer.setClearColor(0x000000, 0);
+
+  var scene = new THREE.Scene();
+  var camera = new THREE.PerspectiveCamera(FOV, 1, 0.5, 400);
+  var CAM_Z = 17.0;
+  camera.position.set(0, 2.2, CAM_Z);
+  camera.lookAt(0, 1.25, 0);
+
+  var world = new THREE.Group();
+  scene.add(world);
+
+  var FOG_N = 34, FOG_F = 120;
+  scene.fog = new THREE.Fog(0x060B14, FOG_N, FOG_F);
+
+  // ============================================================
+  //  贴图：圆点
+  // ============================================================
+  function dotTex(soft) {
+    var s = 128, cv = document.createElement('canvas');
+    cv.width = cv.height = s;
+    var g = cv.getContext('2d');
+    var rg = g.createRadialGradient(s / 2, s / 2, 0, s / 2, s / 2, s / 2);
+    if (soft) {
+      rg.addColorStop(0.00, 'rgba(255,255,255,0.92)');
+      rg.addColorStop(0.24, 'rgba(255,255,255,0.36)');
+      rg.addColorStop(0.52, 'rgba(255,255,255,0.10)');
+      rg.addColorStop(1.00, 'rgba(255,255,255,0)');
+    } else {
+      rg.addColorStop(0.00, 'rgba(255,255,255,1)');
+      rg.addColorStop(0.15, 'rgba(255,255,255,0.96)');
+      rg.addColorStop(0.36, 'rgba(255,255,255,0.44)');
+      rg.addColorStop(1.00, 'rgba(255,255,255,0)');
+    }
+    g.fillStyle = rg;
+    g.fillRect(0, 0, s, s);
+    var t = new THREE.CanvasTexture(cv);
+    t.needsUpdate = true;
+    return t;
+  }
+  var TEX_SOFT = dotTex(true);
+  var TEX_HARD = dotTex(false);
+
+  // ============================================================
+  //  远景：星点
+  // ============================================================
+  (function buildSky() {
+    var N = IS_SMALL ? 260 : 520;
+    var pos = new Float32Array(N * 3), col = new Float32Array(N * 3),
+        siz = new Float32Array(N), phs = new Float32Array(N);
+    var c = new THREE.Color();
+    for (var i = 0; i < N; i++) {
+      var r = rr(46, 96), th = Math.random() * Math.PI * 2;
+      var el = rr(-0.20, 1.0);
+      pos[i * 3]     = Math.cos(th) * r * Math.sqrt(1 - el * el);
+      pos[i * 3 + 1] = 8 + Math.sin(el * Math.PI * 0.5) * 34;
+      pos[i * 3 + 2] = Math.sin(th) * r * Math.sqrt(1 - el * el) - 20;
+      c.setHSL(rr(0.09, 0.13), rr(0.10, 0.35), rr(0.45, 0.92));
+      col[i * 3] = c.r; col[i * 3 + 1] = c.g; col[i * 3 + 2] = c.b;
+      siz[i] = rr(0.34, 1.15);
+      phs[i] = Math.random();
+    }
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+    g.setAttribute('aPhase', new THREE.BufferAttribute(phs, 1));
+    var m = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 1 }, uTime: { value: 0 } },
+      vertexShader: [
+        'attribute vec3 aColor; attribute float aSize; attribute float aPhase;',
+        'uniform float uScale; uniform float uTime;',
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vC = aColor;',
+        '  vA = 0.20 + 0.40 * (0.5 + 0.5 * sin(uTime * 0.9 + aPhase * 6.2832));',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = clamp(aSize * uScale / max(6.0, -mv.z), 1.0, 3.2);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5;',
+        '  if (dot(d, d) > 0.25) discard;',
+        '  gl_FragColor = vec4(vC, vA);',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var p = new THREE.Points(g, m);
+    p.frustumCulled = false;
+    world.add(p);
+    window.__skyMat = m;
+  })();
+
+  // ============================================================
+  //  雪
+  // ============================================================
+  var snowGeo, snowMat, N_SNOW, snowData;
+  (function buildSnow() {
+    N_SNOW = IS_SMALL ? 240 : 520;
+    var pos = new Float32Array(N_SNOW * 3), col = new Float32Array(N_SNOW * 3),
+        siz = new Float32Array(N_SNOW), phs = new Float32Array(N_SNOW);
+    snowData = new Float32Array(N_SNOW * 2);
+    var cA = new THREE.Color(0xFFFFFF), cB = new THREE.Color(0xC9DCFF), tc = new THREE.Color();
+    for (var i = 0; i < N_SNOW; i++) {
+      var th = Math.random() * Math.PI * 2, r = rr(1.5, 17);
+      pos[i * 3]     = Math.cos(th) * r;
+      pos[i * 3 + 1] = rr(-6, 13);
+      pos[i * 3 + 2] = Math.sin(th) * r * 0.7 + 1.0;
+      tc.copy(cA).lerp(cB, Math.random());
+      col[i * 3] = tc.r; col[i * 3 + 1] = tc.g; col[i * 3 + 2] = tc.b;
+      siz[i] = rr(0.022, 0.052);
+      phs[i] = Math.random();
+      snowData[i * 2] = pos[i * 3 + 1];
+    }
+    snowGeo = new THREE.BufferGeometry();
+    snowGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    snowGeo.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    snowGeo.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+    snowGeo.setAttribute('aPhase', new THREE.BufferAttribute(phs, 1));
+    snowMat = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 1 }, uTime: { value: 0 } },
+      vertexShader: [
+        'attribute vec3 aColor; attribute float aSize; attribute float aPhase;',
+        'uniform float uScale; uniform float uTime;',
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vec3 p = position;',
+        '  p.y += sin(uTime * 0.45 + aPhase * 6.2832) * 0.55;',
+        '  p.x += sin(uTime * 0.31 + aPhase * 4.1) * 0.42;',
+        '  vC = aColor;',
+        '  vA = 0.26 + 0.22 * sin(uTime * 1.3 + aPhase * 7.0);',
+        '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+        '  gl_PointSize = clamp(aSize * uScale / max(2.6, -mv.z), 1.0, 5.2);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5; float r = dot(d, d);',
+        '  if (r > 0.25) discard;',
+        '  gl_FragColor = vec4(vC, smoothstep(0.25, 0.02, r) * vA);',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var pts = new THREE.Points(snowGeo, snowMat);
+    pts.frustumCulled = false;
+    world.add(pts);
+  })();
+
+  // ============================================================
+  //  树：粒子本体 + 40 盏灯
+  // ============================================================
+  var treeMat = null, lightMat = null;
+  var lightGeo = null;
+  var lightOrder = [];      // 按高度升序：点亮从脚下往上走
+  var lightPos = [];        // 每盏灯的世界坐标 [x, y, z]
+  var lightLit = [];        // 0..1 平滑亮度
+  var lightTgt = [];        // 目标 0/1
+  var litCount = 0;
+
+  function coneR(t) { return Math.max(0.46, TREE_R * Math.pow(1 - t, 0.88)); }
+
+  (function buildTree() {
+    // ---- 粒子本体 ----
+    var N = IS_SMALL ? 3400 : 7600;
+    var pos = new Float32Array(N * 3), col = new Float32Array(N * 3), siz = new Float32Array(N);
+    var cA = new THREE.Color(0x7A5433);   // 底部暗
+    var cB = new THREE.Color(0xC79A5C);   // 中部
+    var cC = new THREE.Color(0xEBD2A8);   // 顶部偏白
+    var tc = new THREE.Color();
+    var TURNS = 7.4;
+
+    for (var i = 0; i < N; i++) {
+      var t;
+      do { t = Math.pow(rnd(), 1.30); } while (t > 0.82 && rnd() > 0.22);
+      if (t > 0.945) t = 0.945;
+      var y = TREE_Y + TREE_H * t;
+      var rMax = coneR(t);
+      if (t < 0.055) rMax *= 0.90;
+      var th, rw;
+      if (rnd() < 0.42) {
+        rw = rMax * rr(0.78, 1.00);
+        th = t * TURNS * Math.PI * 2 + rr(-0.52, 0.52);
+      } else {
+        rw = rMax * Math.sqrt(rnd()) * 0.95;
+        th = rnd() * Math.PI * 2;
+      }
+      pos[i * 3]     = Math.cos(th) * rw;
+      pos[i * 3 + 1] = y + rr(-0.10, 0.10);
+      pos[i * 3 + 2] = TREE_Z + Math.sin(th) * rw;
+
+      if (t < 0.42) tc.copy(cA).lerp(cB, t / 0.42);
+      else          tc.copy(cB).lerp(cC, (t - 0.42) / 0.58);
+      var k = rr(0.70, 1.02);
+      col[i * 3] = tc.r * k; col[i * 3 + 1] = tc.g * k; col[i * 3 + 2] = tc.b * k;
+
+      siz[i] = rr(0.052, 0.125) * (1 - 0.36 * Math.max(0, (t - 0.72) / 0.28));
+    }
+
+    var g = new THREE.BufferGeometry();
+    g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    g.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    g.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+
+    treeMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uScale: { value: 1 }, uTime: { value: 0 },
+        uLit: { value: 0 }, uBurst: { value: 0 }
+      },
+      vertexShader: [
+        'attribute vec3 aColor; attribute float aSize;',
+        'uniform float uScale; uniform float uTime; uniform float uLit; uniform float uBurst;',
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vec3 p = position;',
+        '  float tw = 0.5 + 0.5 * sin(uTime * 1.15 + position.y * 2.1 + position.x * 1.7);',
+        '  float tier = 0.93 + 0.07 * sin(position.y * 1.9 + 0.6);',
+        '  float topFade = 1.0 - 0.78 * smoothstep(0.70, 1.00, (position.y + 2.55) / 11.40);',
+        '  vC = aColor * (0.72 + 0.46 * uLit + 0.30 * uBurst) * topFade;',
+        '  vA = (0.46 + 0.54 * tw) * (0.50 + 0.44 * uLit + 0.44 * uBurst) * tier * topFade;',
+        '  vec4 mv = modelViewMatrix * vec4(p, 1.0);',
+        '  gl_PointSize = clamp(aSize * uScale / max(2.0, -mv.z), 1.0, 20.0);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d);',
+        '  if (r2 > 0.25) discard;',
+        '  float core = pow(1.0 - r2 * 4.0, 1.6);',
+        '  vec3 col = vC * (0.86 + 0.90 * core);',
+        '  gl_FragColor = vec4(col, smoothstep(0.25, 0.01, r2) * vA);',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    var tree = new THREE.Points(g, treeMat);
+    tree.frustumCulled = false;
+    world.add(tree);
+
+    // ---- 40 盏灯 ----
+    lightGeo = new THREE.BufferGeometry();
+    var lpos = new Float32Array(LIGHT_N * 3);
+    var llit = new Float32Array(LIGHT_N);
+    var lph  = new Float32Array(LIGHT_N);
+
+    for (var j = 0; j < LIGHT_N; j++) {
+      // 按高度均匀分层，每层错开角度，像真的绕了一圈
+      var tt = (j + 0.5) / LIGHT_N;
+      tt = 0.055 + tt * 0.90;
+      var ry = coneR(tt) * rr(0.90, 0.99);
+      var ang = j * 2.39996 + rr(-0.12, 0.12);   // 黄金角，分布自然
+      var lx = Math.cos(ang) * ry;
+      var ly = TREE_Y + TREE_H * tt;
+      var lz = TREE_Z + Math.sin(ang) * ry;
+      lpos[j * 3] = lx; lpos[j * 3 + 1] = ly; lpos[j * 3 + 2] = lz;
+      lightPos.push([lx, ly, lz]);
+      lightLit.push(0);
+      lightTgt.push(0);
+      llit[j] = 0;
+      lph[j] = Math.random();
+    }
+    lightGeo.setAttribute('position', new THREE.BufferAttribute(lpos, 3));
+    lightGeo.setAttribute('aLit', new THREE.BufferAttribute(llit, 1));
+    lightGeo.setAttribute('aPhase', new THREE.BufferAttribute(lph, 1));
+
+    lightMat = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 1 }, uTime: { value: 0 }, uBurst: { value: 0 } },
+      vertexShader: [
+        'attribute float aLit; attribute float aPhase;',
+        'uniform float uScale; uniform float uTime; uniform float uBurst;',
+        'varying float vL; varying float vP; varying float vB;',
+        'void main(){',
+        '  vL = aLit; vP = aPhase; vB = uBurst;',
+        '  float pulse = 0.86 + 0.14 * sin(uTime * 2.3 + aPhase * 6.2832);',
+        '  float sz = mix(0.18, 0.60 * pulse, aLit) + uBurst * 0.55;',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = clamp(sz * uScale / max(2.0, -mv.z), 1.6, 26.0);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying float vL; varying float vP; varying float vB;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d);',
+        '  if (r2 > 0.25) discard;',
+        '  float core = pow(1.0 - r2 * 4.0, 2.4);',
+        '  vec3 off = vec3(0.22, 0.14, 0.09);',
+        '  vec3 on  = vec3(1.00, 0.76, 0.40);',
+        '  vec3 col = mix(off, on, vL) * (0.88 + 0.80 * core);',
+        '  col += vec3(1.0, 0.94, 0.80) * vB * 1.4 * core;',
+        '  float a = mix(0.16, 0.98, vL) * smoothstep(0.25, 0.01, r2);',
+        '  gl_FragColor = vec4(col, a);',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+
+    var lights = new THREE.Points(lightGeo, lightMat);
+    lights.frustumCulled = false;
+    world.add(lights);
+
+    // 按 y 升序，加一点同层内的随机，免得整层齐刷刷一起亮
+    for (var o = 0; o < LIGHT_N; o++) lightOrder.push(o);
+    lightOrder.sort(function (a, b) {
+      var da = lightPos[a][1] + (rnd() - 0.5) * 0.22;
+      var db = lightPos[b][1] + (rnd() - 0.5) * 0.22;
+      return da - db;
+    });
+  })();
+
+  // ============================================================
+  //  树顶星：给锥体一个明确的收口，别让粒子在尖端堆成一团灰
+  // ============================================================
+  var topStar, topStarMat;
+  (function buildTopStar() {
+    var S = 192, cv = document.createElement('canvas');
+    cv.width = cv.height = S;
+    var g = cv.getContext('2d');
+    g.translate(S / 2, S / 2);
+
+    // 四条长射线
+    for (var i = 0; i < 4; i++) {
+      g.save();
+      g.rotate(Math.PI / 2 * i);
+      var lg = g.createLinearGradient(0, 0, 0, -S / 2);
+      lg.addColorStop(0.00, 'rgba(255,250,236,0.98)');
+      lg.addColorStop(0.16, 'rgba(255,232,186,0.55)');
+      lg.addColorStop(0.46, 'rgba(255,214,150,0.14)');
+      lg.addColorStop(1.00, 'rgba(255,200,120,0)');
+      g.fillStyle = lg;
+      g.fillRect(-1.9, -S / 2, 3.8, S / 2);
+      g.restore();
+    }
+    // 四条短斜射线
+    for (var j = 0; j < 4; j++) {
+      g.save();
+      g.rotate(Math.PI / 4 + Math.PI / 2 * j);
+      var lg2 = g.createLinearGradient(0, 0, 0, -S / 4);
+      lg2.addColorStop(0.00, 'rgba(255,246,220,0.72)');
+      lg2.addColorStop(0.50, 'rgba(255,220,160,0.16)');
+      lg2.addColorStop(1.00, 'rgba(255,200,120,0)');
+      g.fillStyle = lg2;
+      g.fillRect(-1.3, -S / 4, 2.6, S / 4);
+      g.restore();
+    }
+    // 中心
+    var rg = g.createRadialGradient(0, 0, 0, 0, 0, S * 0.17);
+    rg.addColorStop(0, 'rgba(255,255,255,1)');
+    rg.addColorStop(0.30, 'rgba(255,244,214,0.90)');
+    rg.addColorStop(0.62, 'rgba(255,214,150,0.28)');
+    rg.addColorStop(1, 'rgba(255,200,120,0)');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.arc(0, 0, S * 0.17, 0, Math.PI * 2);
+    g.fill();
+
+    var tex = new THREE.CanvasTexture(cv);
+    topStarMat = new THREE.SpriteMaterial({
+      map: tex, color: 0xFFF3DC, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.42
+    });
+    topStar = new THREE.Sprite(topStarMat);
+    topStar.position.set(0, TREE_Y + TREE_H * 0.935, TREE_Z);
+    topStar.scale.set(3.1, 3.1, 1);
+    world.add(topStar);
+  })();
+
+  // ============================================================
+  //  树下的雪地：一圈柔和的白，把树接到地上
+  // ============================================================
+  (function buildGround() {
+    var s2 = 256, cv = document.createElement('canvas');
+    cv.width = cv.height = s2;
+    var g = cv.getContext('2d');
+    var rg = g.createRadialGradient(s2 / 2, s2 / 2, 0, s2 / 2, s2 / 2, s2 / 2);
+    rg.addColorStop(0.00, 'rgba(255,246,232,0.11)');
+    rg.addColorStop(0.28, 'rgba(240,226,205,0.065)');
+    rg.addColorStop(0.56, 'rgba(226,212,190,0.018)');
+    rg.addColorStop(1.00, 'rgba(0,0,0,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, s2, s2);
+    var tx = new THREE.CanvasTexture(cv);
+    var m = new THREE.Mesh(
+      new THREE.PlaneGeometry(13.5, 8.6),
+      new THREE.MeshBasicMaterial({
+        map: tx, transparent: true, depthWrite: false,
+        blending: THREE.AdditiveBlending, opacity: 0.40
+      })
+    );
+    m.rotation.x = -Math.PI / 2;
+    m.position.set(0, TREE_Y - 0.30, TREE_Z + 0.9);
+    world.add(m);
+  })();
+
+  // ============================================================
+  //  树底的红环：印泥红，全屏只有这一处是红的
+  //  点亮的灯越多，环越亮 —— 它同时是进度
+  // ============================================================
+  var ringMat, ringMesh;
+  (function buildRing() {
+    ringMat = new THREE.MeshBasicMaterial({
+      color: 0xBE4A33, transparent: true, opacity: 0.16,
+      blending: THREE.AdditiveBlending, depthWrite: false,
+      side: THREE.DoubleSide
+    });
+    ringMesh = new THREE.Mesh(new THREE.RingGeometry(4.54, 4.66, 140, 1), ringMat);
+    ringMesh.rotation.x = -Math.PI / 2;
+    ringMesh.position.set(0, TREE_Y - 0.26, TREE_Z);
+    world.add(ringMesh);
+
+    // 环外一圈极淡的光晕，让它亮起来时有扩散感
+    ringMesh.material.userData = {};
+  })();
+
+  // ============================================================
+  //  提灯
+  // ============================================================
+  var lampGroup = new THREE.Group();
+  var lampGlow, lampCore, lampTrail, trailPos, trailN = 9;
+  var lampX = 0, lampVX = 0;
+
+  (function buildLamp() {
+    lampGroup.position.set(0, LAMP_Y, PLAY_Z);
+    world.add(lampGroup);
+
+    lampGlow = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: TEX_SOFT, color: 0xFFC07A, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.82
+    }));
+    lampGlow.scale.set(2.5, 2.5, 1);
+    lampGroup.add(lampGlow);
+
+    lampCore = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: TEX_HARD, color: 0xFFF6E4, transparent: true,
+      blending: THREE.AdditiveBlending, depthWrite: false
+    }));
+    lampCore.scale.set(0.86, 0.86, 1);
+    lampGroup.add(lampCore);
+
+    // 拖尾：一串逐渐淡掉的小点
+    trailPos = new Float32Array(trailN * 3);
+    var col = new Float32Array(trailN * 3), siz = new Float32Array(trailN);
+    for (var i = 0; i < trailN; i++) {
+      col[i * 3] = 1; col[i * 3 + 1] = 0.74; col[i * 3 + 2] = 0.42;
+      siz[i] = 0.55 * (1 - i / trailN);
+      trailPos[i * 3] = 0; trailPos[i * 3 + 1] = LAMP_Y; trailPos[i * 3 + 2] = PLAY_Z;
+    }
+    var tg = new THREE.BufferGeometry();
+    tg.setAttribute('position', new THREE.BufferAttribute(trailPos, 3));
+    tg.setAttribute('aColor', new THREE.BufferAttribute(col, 3));
+    tg.setAttribute('aSize', new THREE.BufferAttribute(siz, 1));
+    var tm = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 1 } },
+      vertexShader: [
+        'attribute vec3 aColor; attribute float aSize;',
+        'uniform float uScale;',
+        'varying vec3 vC;',
+        'void main(){',
+        '  vC = aColor;',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = clamp(aSize * uScale / max(2.0, -mv.z), 1.0, 14.0);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vC;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5; float r = dot(d, d);',
+        '  if (r > 0.25) discard;',
+        '  gl_FragColor = vec4(vC, smoothstep(0.25, 0.02, r) * 0.55);',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    lampTrail = new THREE.Points(tg, tm);
+    lampTrail.frustumCulled = false;
+    world.add(lampTrail);
+    window.__trailMat = tm;
+  })();
+
+  // ============================================================
+  //  落星 / 煤块
+  // ============================================================
+  var STAR_MAX = 22;
+  var stars = [];          // {x,y,vy,kind,alive}
+  var starGeo, starMat;
+  var starPos, starCol, starSiz;
+
+  (function buildStars() {
+    for (var i = 0; i < STAR_MAX; i++) stars.push({ x: 0, y: -999, vy: 0, kind: 0, alive: false, sp: 0 });
+    starPos = new Float32Array(STAR_MAX * 3);
+    starCol = new Float32Array(STAR_MAX * 3);
+    starSiz = new Float32Array(STAR_MAX);
+    for (var j = 0; j < STAR_MAX; j++) {
+      starPos[j * 3 + 1] = -999;
+      starSiz[j] = 0.001;
+    }
+    starGeo = new THREE.BufferGeometry();
+    starGeo.setAttribute('position', new THREE.BufferAttribute(starPos, 3));
+    starGeo.setAttribute('aColor', new THREE.BufferAttribute(starCol, 3));
+    starGeo.setAttribute('aSize', new THREE.BufferAttribute(starSiz, 1));
+    starMat = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 1 }, uTime: { value: 0 } },
+      vertexShader: [
+        'attribute vec3 aColor; attribute float aSize;',
+        'uniform float uScale; uniform float uTime;',
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vC = aColor;',
+        '  vA = 1.0;',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = clamp(aSize * uScale / max(5.5, -mv.z), 5.0, 42.0);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vC; varying float vA;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d);',
+        '  if (r2 > 0.25) discard;',
+        '  float dist = sqrt(r2) * 2.0;',
+        '  vec2 d2 = gl_PointCoord - 0.5;',
+        '  float core = smoothstep(0.40, 0.0, dist);',
+        '  float sp1 = max(0.0, 1.0 - abs(d2.x) * 11.0) * max(0.0, 1.0 - dist * 1.55);',
+        '  float sp2 = max(0.0, 1.0 - abs(d2.y) * 11.0) * max(0.0, 1.0 - dist * 1.55);',
+        '  float spike = sp1 + sp2;',
+        '  vec3 col = vC * (0.95 + 1.10 * core) + vec3(1.0, 0.95, 0.86) * spike * 0.85;',
+        '  float a = smoothstep(0.50, 0.02, dist) * 0.62 + spike * 0.66;',
+        '  gl_FragColor = vec4(col, min(1.0, a));',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var p = new THREE.Points(starGeo, starMat);
+    p.frustumCulled = false;
+    world.add(p);
+  })();
+
+  // 煤块：立方体 + 核
+  var COAL_MAX = 10;
+  var coals = [];
+  var coalMesh, coalCore;
+  (function buildCoal() {
+    var geo = new THREE.BoxGeometry(0.36, 0.36, 0.36);
+    var mat = new THREE.MeshBasicMaterial({ color: 0x241915, fog: true });
+    coalMesh = new THREE.InstancedMesh(geo, mat, COAL_MAX);
+    coalMesh.frustumCulled = false;
+    world.add(coalMesh);
+
+    var geo2 = new THREE.BoxGeometry(0.19, 0.19, 0.19);
+    var mat2 = new THREE.MeshBasicMaterial({ color: 0x8E3220, fog: true });
+    coalCore = new THREE.InstancedMesh(geo2, mat2, COAL_MAX);
+    coalCore.frustumCulled = false;
+    world.add(coalCore);
+
+    var Z = new THREE.Matrix4().makeScale(0, 0, 0);
+    for (var i = 0; i < COAL_MAX; i++) {
+      coals.push({ x: 0, y: -999, vy: 0, rot: 0, spin: 0, alive: false });
+      coalMesh.setMatrixAt(i, Z);
+      coalCore.setMatrixAt(i, Z);
+    }
+    coalMesh.instanceMatrix.needsUpdate = true;
+    coalCore.instanceMatrix.needsUpdate = true;
+  })();
+
+  // ============================================================
+  //  迸发粒子池
+  // ============================================================
+  var BURST_MAX = 160;
+  var burstGeo, burstMat, burstPos, burstCol, burstSiz;
+  var bursts = [];
+  (function buildBurst() {
+    for (var i = 0; i < BURST_MAX; i++) {
+      bursts.push({ x: 0, y: -999, z: 0, vx: 0, vy: 0, life: 0, ttl: 1, r: 1, g: 0.7, b: 0.4 });
+    }
+    burstPos = new Float32Array(BURST_MAX * 3);
+    burstCol = new Float32Array(BURST_MAX * 3);
+    burstSiz = new Float32Array(BURST_MAX);
+    for (var j = 0; j < BURST_MAX; j++) burstPos[j * 3 + 1] = -999;
+    burstGeo = new THREE.BufferGeometry();
+    burstGeo.setAttribute('position', new THREE.BufferAttribute(burstPos, 3));
+    burstGeo.setAttribute('aColor', new THREE.BufferAttribute(burstCol, 3));
+    burstGeo.setAttribute('aSize', new THREE.BufferAttribute(burstSiz, 1));
+    burstMat = new THREE.ShaderMaterial({
+      uniforms: { uScale: { value: 1 } },
+      vertexShader: [
+        'attribute vec3 aColor; attribute float aSize;',
+        'uniform float uScale;',
+        'varying vec3 vC;',
+        'void main(){',
+        '  vC = aColor;',
+        '  vec4 mv = modelViewMatrix * vec4(position, 1.0);',
+        '  gl_PointSize = clamp(aSize * uScale / max(2.0, -mv.z), 1.0, 26.0);',
+        '  gl_Position = projectionMatrix * mv;',
+        '}'
+      ].join('\n'),
+      fragmentShader: [
+        'varying vec3 vC;',
+        'void main(){',
+        '  vec2 d = gl_PointCoord - 0.5; float r2 = dot(d, d);',
+        '  if (r2 > 0.25) discard;',
+        '  gl_FragColor = vec4(vC, smoothstep(0.25, 0.01, r2) * 0.85);',
+        '}'
+      ].join('\n'),
+      transparent: true, depthWrite: false,
+      blending: THREE.AdditiveBlending
+    });
+    var p = new THREE.Points(burstGeo, burstMat);
+    p.frustumCulled = false;
+    world.add(p);
+  })();
+
+  var burstCur = 0;
+  function emitBurst(x, y, z, n, power, r, g, b) {
+    for (var i = 0; i < n; i++) {
+      var q = bursts[burstCur % BURST_MAX];
+      burstCur++;
+      var a = Math.random() * Math.PI * 2, sp = power * (0.35 + Math.random() * 0.85);
+      q.x = x; q.y = y; q.z = z;
+      q.vx = Math.cos(a) * sp;
+      q.vy = Math.sin(a) * sp * 0.9 + power * 0.30;
+      q.life = 0;
+      q.ttl = 0.42 + Math.random() * 0.55;
+      q.r = r; q.g = g; q.b = b;
+    }
+  }
+
+  // ============================================================
+  //  尺寸
+  // ============================================================
+  var PLAY_HALF = 8.0;
+
+  function resize() {
+    var w = window.innerWidth, h = window.innerHeight;
+    renderer.setSize(w, h);
+    var aspect = w / h;
+    camera.aspect = aspect;
+
+    // 竖屏退远一点，否则树左右会被切
+    CAM_Z = aspect < 0.86 ? 18.6 : (aspect < 1.25 ? 17.0 : 15.8);
+    camera.position.z = CAM_Z;
+    camera.updateProjectionMatrix();
+
+    var tv = Math.tan(FOV * 0.5 * Math.PI / 180);
+    var visH = 2 * (CAM_Z - PLAY_Z) * tv;
+    var visW = visH * aspect;
+    PLAY_HALF = clamp(visW * 0.44, 2.7, 8.4);
+
+    var pr = renderer.getPixelRatio();
+    var s = h * 0.5 / tv * pr;
+    if (treeMat) treeMat.uniforms.uScale.value = s;
+    if (lightMat) lightMat.uniforms.uScale.value = s;
+    snowMat.uniforms.uScale.value = s;
+    starMat.uniforms.uScale.value = s;
+    burstMat.uniforms.uScale.value = s;
+    window.__skyMat.uniforms.uScale.value = s;
+    window.__trailMat.uniforms.uScale.value = s;
+  }
+  window.addEventListener('resize', resize);
+
+  // ============================================================
+  //  声音：全是合成的，没有音频文件
+  // ============================================================
+  var actx = null, sndOn = true;
+
+  function ensureAudio() {
+    if (actx) { if (actx.state === 'suspended') actx.resume(); return actx; }
+    var AC = window.AudioContext || window.webkitAudioContext;
+    if (!AC) return null;
+    try { actx = new AC(); } catch (e) { actx = null; }
+    return actx;
+  }
+
+  function tone(freq, vol, dur, type, detune) {
+    if (!sndOn) return;
+    var ac = ensureAudio();
+    if (!ac) return;
+    var t0 = ac.currentTime;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(vol, t0 + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+    g.connect(ac.destination);
+    var o = ac.createOscillator();
+    o.type = type || 'sine';
+    o.frequency.value = freq;
+    if (detune) o.detune.value = detune;
+    o.connect(g);
+    o.start(t0);
+    o.stop(t0 + dur + 0.05);
+    // 泛音，让钟声有金属感
+    if (!type) {
+      var o2 = ac.createOscillator(), g2 = ac.createGain();
+      o2.type = 'sine'; o2.frequency.value = freq * 2.01;
+      g2.gain.value = 0.34;
+      o2.connect(g2); g2.connect(g);
+      o2.start(t0); o2.stop(t0 + dur + 0.05);
+    }
+  }
+
+  var SCALE = [0, 2, 4, 7, 9];   // 五声音阶
+  function catchNote(idx) {
+    var step = SCALE[idx % 5] + Math.floor(idx / 5) % 3 * 0;
+    var oct = Math.floor(idx / 5);
+    if (oct > 2) oct = 2;
+    var f = 523.25 * Math.pow(2, (step + oct * 12) / 12);
+    tone(f, 0.038, 0.52);
+  }
+
+  function coalSound() {
+    if (!sndOn) return;
+    var ac = ensureAudio();
+    if (!ac) return;
+    var t0 = ac.currentTime;
+    var g = ac.createGain();
+    g.gain.setValueAtTime(0.0001, t0);
+    g.gain.linearRampToValueAtTime(0.055, t0 + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.34);
+    g.connect(ac.destination);
+    var o = ac.createOscillator();
+    o.type = 'triangle';
+    o.frequency.setValueAtTime(142, t0);
+    o.frequency.exponentialRampToValueAtTime(72, t0 + 0.30);
+    o.connect(g);
+    o.start(t0); o.stop(t0 + 0.38);
+  }
+
+  function winSound() {
+    var seq = [523.25, 659.25, 783.99, 1046.50];
+    for (var i = 0; i < seq.length; i++) {
+      (function (f, d) { setTimeout(function () { tone(f, 0.05, 1.5); }, d); })(seq[i], i * 105);
+    }
+  }
+
+  // ============================================================
+  //  游戏状态
+  // ============================================================
+  var G = {
+    state: 'ready',      // ready | play | over
+    time: TIME_MAX,
+    score: 0,
+    combo: 0,
+    bestCombo: 0,
+    lit: 0,
+    spawnT: 0,
+    spawnGap: 0.60,
+    fallBase: 3.30,
+    coalP: 0.10,
+    targetX: 0,
+    burstFlash: 0,
+    overDelay: 0
+  };
+
+  var tGlobal = 0;
+  var BOT = /[?&]bot\b/.test(QS);
+
+  function resetGame() {
+    G.state = 'ready';
+    G.time = TIME_MAX;
+    G.score = 0;
+    G.combo = 0;
+    G.bestCombo = 0;
+    G.lit = 0;
+    G.spawnT = 0;
+    G.spawnGap = 0.60;
+    G.fallBase = 3.30;
+    G.coalP = 0.10;
+    G.targetX = 0;
+    G.burstFlash = 0;
+    G.overDelay = 0;
+
+    for (var i = 0; i < LIGHT_N; i++) {
+      lightLit[i] = 0;
+      lightTgt[i] = 0;
+    }
+    litCount = 0;
+
+    for (var s = 0; s < STAR_MAX; s++) {
+      stars[s].alive = false;
+      stars[s].y = -999;
+    }
+    for (var c = 0; c < COAL_MAX; c++) {
+      coals[c].alive = false;
+      coals[c].y = -999;
+    }
+    lampX = 0; lampVX = 0;
+    for (var t = 0; t < trailN; t++) {
+      trailPos[t * 3] = 0;
+      trailPos[t * 3 + 1] = LAMP_Y;
+    }
+    updHUD(true);
+  }
+
+  function updHUD(force) {
+    document.getElementById('nLit').textContent = String(G.lit);
+    document.getElementById('nScore').textContent = String(Math.round(G.score));
+    var cb = document.getElementById('combo');
+    if (G.combo >= 3) {
+      cb.textContent = '×' + G.combo;
+      cb.className = 'combo on';
+    } else {
+      cb.className = 'combo';
+    }
+    var p = clamp(G.time / TIME_MAX, 0, 1);
+    document.getElementById('tfill').style.transform = 'scaleX(' + p.toFixed(4) + ')';
+    document.getElementById('tbar').className = 'tbar' + (p < 0.22 ? ' low' : '');
+  }
+
+  // ---------- 生成 ----------
+  var lastSide = 0;
+
+  function spawnStar() {
+    var slot = -1;
+    for (var i = 0; i < STAR_MAX; i++) if (!stars[i].alive) { slot = i; break; }
+    if (slot < 0) return;
+
+    var isCoal = Math.random() < G.coalP;
+    if (isCoal) {
+      var cs = -1;
+      for (var c = 0; c < COAL_MAX; c++) if (!coals[c].alive) { cs = c; break; }
+      if (cs < 0) return;
+      var cx = rr(-PLAY_HALF, PLAY_HALF);
+      coals[cs].alive = true;
+      coals[cs].x = cx;
+      coals[cs].y = 8.6;
+      coals[cs].vy = G.fallBase * rr(0.92, 1.10);
+      coals[cs].rot = Math.random() * 6.28;
+      coals[cs].spin = rr(-2.4, 2.4);
+      return;
+    }
+
+    var kind = Math.random() < 0.09 ? 1 : 0;   // 1 = 大红星，点亮 3 盏
+    // 左右交替一点，别连着同侧，玩起来更顺
+    var side = Math.random() < 0.5 ? -1 : 1;
+    if (side === lastSide && Math.random() < 0.62) side = -side;
+    lastSide = side;
+
+    var x = side * rr(PLAY_HALF * 0.12, PLAY_HALF * 0.94);
+    stars[slot].alive = true;
+    stars[slot].kind = kind;
+    stars[slot].x = x;
+    stars[slot].y = 8.6;
+    stars[slot].vy = G.fallBase * rr(0.90, 1.12) * (kind ? 0.84 : 1);
+    stars[slot].sp = rr(0, 6.28);
+  }
+
+  // ---------- 点亮 ----------
+  function lightUp(n) {
+    var got = 0;
+    for (var k = 0; k < n; k++) {
+      var idx = -1;
+      for (var i = 0; i < lightOrder.length; i++) {
+        if (!lightTgt[lightOrder[i]]) { idx = lightOrder[i]; break; }
+      }
+      if (idx < 0) break;
+      lightTgt[idx] = 1;
+      G.lit++;
+      got++;
+    }
+    litCount = G.lit;
+    if (got) {
+      updHUD();
+      checkWin();
+    }
+    return got;
+  }
+
+  function killLights(n) {
+    var on = [];
+    for (var i = 0; i < LIGHT_N; i++) if (lightTgt[i]) on.push(i);
+    if (!on.length) return;
+    for (var k = 0; k < n && on.length; k++) {
+      var pick = Math.floor(Math.random() * on.length);
+      var idx = on.splice(pick, 1)[0];
+      lightTgt[idx] = 0;
+      G.lit--;
+    }
+    if (G.lit < 0) G.lit = 0;
+    litCount = G.lit;
+    updHUD();
+  }
+
+  function checkWin() {
+    if (G.lit >= LIGHT_N && G.state === 'play') {
+      G.state = 'won';
+      G.burstFlash = 1.0;
+      G.overDelay = 2.3;
+      winSound();
+      for (var i = 0; i < 7; i++) {
+        (function (d, i) {
+          setTimeout(function () {
+            emitBurst(rr(-3.5, 3.5), rr(-1, 8), TREE_Z + 1.5, 22, 5.2, 1, 0.85, 0.55);
+          }, d);
+        })(i * 170, i);
+      }
+    }
+  }
+
+  // ---------- 结算 ----------
+  function endGame() {
+    G.state = 'over';
+    var v = '';
+
+    var vs = document.getElementById('verdict');
+    if (G.lit >= LIGHT_N) {
+      document.getElementById('overKicker').textContent = 'THE TREE IS LIT';
+      v = '整棵树都亮了。<br>这一夜，你把它叫醒了。';
+    } else if (G.lit >= 28) {
+      document.getElementById('overKicker').textContent = 'ALMOST THERE';
+      v = '差一点就全亮了。<br>剩下的灯，还等着你。';
+    } else if (G.lit >= 16) {
+      document.getElementById('overKicker').textContent = 'HALFWAY';
+      v = '点亮了一半。<br>有些光，得再来一次才接得住。';
+    } else if (G.lit >= 6) {
+      document.getElementById('overKicker').textContent = 'A FEW LIGHTS';
+      v = '只亮了几盏。<br>可夜里总得有个人拿着灯。';
+    } else {
+      document.getElementById('overKicker').textContent = 'DARK NIGHT';
+      v = '灯还没醒。<br>再来一次，这次慢一点。';
+    }
+    vs.innerHTML = v;
+
+    document.getElementById('nFinal').textContent = String(Math.round(G.score));
+    document.getElementById('sLit').textContent = String(G.lit);
+    document.getElementById('sCombo').textContent = String(G.bestCombo);
+
+    document.getElementById('overVeil').classList.remove('hide');
+    document.body.classList.remove('playing');
+  }
+
+  // ============================================================
+  //  输入
+  // ============================================================
+  function screenToWorldX(cx) {
+    var ndc = new THREE.Vector3(
+      (cx / window.innerWidth) * 2 - 1,
+      0, 0
+    );
+    ndc.unproject(camera);
+    var dir = ndc.sub(camera.position).normalize();
+    var t = (PLAY_Z - camera.position.z) / dir.z;
+    if (!isFinite(t) || t <= 0) return 0;
+    return camera.position.x + dir.x * t;
+  }
+
+  var dragging = false;
+
+  canvas.addEventListener('pointerdown', function (e) {
+    dragging = true;
+    if (canvas.setPointerCapture) canvas.setPointerCapture(e.pointerId);
+    G.targetX = clamp(screenToWorldX(e.clientX), -PLAY_HALF, PLAY_HALF);
+  });
+
+  canvas.addEventListener('pointermove', function (e) {
+    if (dragging || e.pointerType === 'mouse') {
+      G.targetX = clamp(screenToWorldX(e.clientX), -PLAY_HALF, PLAY_HALF);
+    }
+  });
+
+  window.addEventListener('pointerup', function () { dragging = false; });
+  window.addEventListener('pointercancel', function () { dragging = false; });
+
+  window.addEventListener('keydown', function (e) {
+    if (e.key === 'ArrowLeft' || e.key === 'a') {
+      G.targetX = clamp(G.targetX - PLAY_HALF * 0.22, -PLAY_HALF, PLAY_HALF);
+    } else if (e.key === 'ArrowRight' || e.key === 'd') {
+      G.targetX = clamp(G.targetX + PLAY_HALF * 0.22, -PLAY_HALF, PLAY_HALF);
+    } else if (e.key === ' ' && (G.state === 'ready')) {
+      startGame();
+      e.preventDefault();
+    }
+  });
+
+  // ============================================================
+  //  主循环
+  // ============================================================
+  var M4 = new THREE.Matrix4();
+  var Q4 = new THREE.Quaternion();
+  var V3 = new THREE.Vector3();
+  var ZERO_M = new THREE.Matrix4().makeScale(0, 0, 0);
+  var tmpC = new THREE.Color();
+
+  function step(dt) {
+    tGlobal += dt;
+
+    // 自动游玩：每帧追最近的一颗星，用来验证「接住 → 点亮 → 结算」整条链路
+    if (BOT && G.state === 'play') {
+      var bestD = 1e9, bestX = null, bi;
+      for (bi = 0; bi < STAR_MAX; bi++) {
+        var bs = stars[bi];
+        if (!bs.alive) continue;
+        var dd = Math.abs(bs.x - lampX) + (bs.y < 0 ? 0 : 0);
+        if (dd < bestD) { bestD = dd; bestX = bs.x; }
+      }
+      if (bestX !== null) G.targetX = clamp(bestX, -PLAY_HALF, PLAY_HALF);
+    }
+
+    // ---- 提灯 ----
+    var k = Math.min(1, dt * 12.5);
+    var prevX = lampX;
+    lampX += (G.targetX - lampX) * k;
+    var vx = (lampX - prevX) / Math.max(dt, 0.001);
+    lampGroup.position.x = lampX;
+    lampGroup.position.y = LAMP_Y + Math.sin(tGlobal * 2.1) * 0.055;
+
+    // 拖尾
+    for (var ti = trailN - 1; ti > 0; ti--) {
+      trailPos[ti * 3]     = trailPos[(ti - 1) * 3];
+      trailPos[ti * 3 + 1] = trailPos[(ti - 1) * 3 + 1];
+    }
+    trailPos[0] = lampX; trailPos[1] = LAMP_Y;
+    lampTrail.geometry.attributes.position.needsUpdate = true;
+
+    // 提灯随速度略微拉长，有动感
+    var st = 1 + Math.min(0.48, Math.abs(vx) * 0.040);
+    lampGlow.scale.set(2.5 * st, 2.5 / st, 1);
+
+    // ---- 游玩中 ----
+    if (G.state === 'play') {
+      G.time -= dt;
+      if (G.time <= 0) {
+        G.time = 0;
+        endGame();
+      }
+
+      // 难度跟着点亮数走
+      var prog = G.lit / LIGHT_N;
+      G.fallBase = 3.30 + prog * 2.35;
+      G.spawnGap = Math.max(0.26, 0.60 - prog * 0.30);
+      G.coalP = 0.10 + prog * 0.12;
+
+      G.spawnT -= dt;
+      if (G.spawnT <= 0) {
+        spawnStar();
+        G.spawnT = G.spawnGap * rr(0.82, 1.22);
+      }
+
+      // ---- 星星 ----
+      var line = LAMP_Y + CATCH_LINE_OFF;
+      for (var i = 0; i < STAR_MAX; i++) {
+        var s = stars[i];
+        if (!s.alive) continue;
+        var py = s.y;
+        s.y -= s.vy * dt;
+
+        // 接住
+        if (py > line && s.y <= line && Math.abs(s.x - lampX) < CATCH_HALF) {
+          s.alive = false;
+          var gain = s.kind ? 3 : 1;
+          G.combo++;
+          if (G.combo > G.bestCombo) G.bestCombo = G.combo;
+          var mult = Math.min(2.6, 1 + G.combo * 0.075);
+          G.score += (s.kind ? 30 : 10) * mult;
+          var got = lightUp(gain);
+          catchNote(G.lit);
+          emitBurst(s.x, LAMP_Y, PLAY_Z + 0.3, s.kind ? 20 : 11, s.kind ? 4.4 : 3.1,
+                    1, s.kind ? 0.62 : 0.82, s.kind ? 0.40 : 0.58);
+          if (got) G.burstFlash = Math.max(G.burstFlash, 0.30);
+          updHUD();
+          continue;
+        }
+
+        if (s.y < LAMP_Y - 1.6) {
+          s.alive = false;
+          s.y = -999;
+          if (G.combo > 0) {
+            G.combo = 0;
+            updHUD();
+          }
+        }
+      }
+
+      // ---- 煤块 ----
+      for (var c = 0; c < COAL_MAX; c++) {
+        var q = coals[c];
+        if (!q.alive) continue;
+        var qy = q.y;
+        q.y -= q.vy * dt;
+        q.rot += q.spin * dt;
+
+        if (qy > line && q.y <= line && Math.abs(q.x - lampX) < CATCH_HALF * 1.05) {
+          q.alive = false;
+          q.y = -999;
+          killLights(3);
+          G.time = Math.max(0, G.time - 2.0);
+          G.combo = 0;
+          coalSound();
+          emitBurst(q.x, LAMP_Y, PLAY_Z + 0.3, 16, 3.4, 0.88, 0.30, 0.20);
+          updHUD();
+          continue;
+        }
+        if (q.y < LAMP_Y - 1.6) {
+          q.alive = false;
+          q.y = -999;
+        }
+      }
+    }
+
+    // ---- 通关后的余韵 ----
+    if (G.state === 'won') {
+      G.overDelay -= dt;
+      G.burstFlash *= Math.pow(0.16, dt);
+      if (G.overDelay <= 0) endGame();
+    } else {
+      G.burstFlash *= Math.pow(0.22, dt);
+    }
+
+    // ---- 灯的亮度趋近 ----
+    var la = lightGeo.attributes.aLit.array;
+    for (var li = 0; li < LIGHT_N; li++) {
+      var tg = lightTgt[li];
+      lightLit[li] += (tg - lightLit[li]) * Math.min(1, dt * 7.5);
+      la[li] = lightLit[li];
+    }
+    lightGeo.attributes.aLit.needsUpdate = true;
+
+    // ---- 树的整体亮度跟着点灯数 ----
+    var litR = G.lit / LIGHT_N;
+    if (treeMat) {
+      treeMat.uniforms.uTime.value = tGlobal;
+      treeMat.uniforms.uLit.value = litR;
+      treeMat.uniforms.uBurst.value = G.burstFlash;
+    }
+    if (lightMat) {
+      lightMat.uniforms.uTime.value = tGlobal;
+      lightMat.uniforms.uBurst.value = G.burstFlash;
+    }
+
+    // ---- 星星几何 ----
+    for (var si = 0; si < STAR_MAX; si++) {
+      var st2 = stars[si];
+      var o = si * 3;
+      if (st2.alive) {
+        starPos[o]     = st2.x + Math.sin(tGlobal * 1.7 + st2.sp) * 0.16;
+        starPos[o + 1] = st2.y;
+        starPos[o + 2] = PLAY_Z;
+        if (st2.kind) {
+          starCol[o] = 1.0; starCol[o + 1] = 0.40; starCol[o + 2] = 0.26;
+          starSiz[si] = 1.05;
+        } else {
+          starCol[o] = 1.0; starCol[o + 1] = 0.82; starCol[o + 2] = 0.50;
+          starSiz[si] = 0.62;
+        }
+      } else if (starPos[o + 1] > -900) {
+        starPos[o + 1] = -999;
+        starSiz[si] = 0.001;
+      }
+    }
+    starGeo.attributes.position.needsUpdate = true;
+    starGeo.attributes.aColor.needsUpdate = true;
+    starGeo.attributes.aSize.needsUpdate = true;
+
+    // ---- 煤块矩阵 ----
+    var dirtyCoal = false;
+    for (var ci = 0; ci < COAL_MAX; ci++) {
+      var cc = coals[ci];
+      if (cc.alive) {
+        V3.set(cc.x, cc.y, PLAY_Z);
+        Q4.setFromEuler(new THREE.Euler(cc.rot, cc.rot * 1.27, cc.rot * 0.7));
+        M4.compose(V3, Q4, new THREE.Vector3(1, 1, 1));
+        coalMesh.setMatrixAt(ci, M4);
+        coalCore.setMatrixAt(ci, M4);
+        dirtyCoal = true;
+      } else {
+        coalMesh.setMatrixAt(ci, ZERO_M);
+        coalCore.setMatrixAt(ci, ZERO_M);
+        dirtyCoal = true;
+      }
+    }
+    if (dirtyCoal) {
+      coalMesh.instanceMatrix.needsUpdate = true;
+      coalCore.instanceMatrix.needsUpdate = true;
+    }
+
+    // ---- 迸发粒子 ----
+    for (var bi = 0; bi < BURST_MAX; bi++) {
+      var b = bursts[bi];
+      var bo = bi * 3;
+      if (b.life < b.ttl) {
+        b.life += dt;
+        b.x += b.vx * dt;
+        b.y += b.vy * dt;
+        b.vy -= 5.2 * dt;
+        b.vx *= Math.pow(0.18, dt);
+        var lr = 1 - b.life / b.ttl;
+        burstPos[bo] = b.x; burstPos[bo + 1] = b.y; burstPos[bo + 2] = b.z;
+        burstCol[bo] = b.r * lr; burstCol[bo + 1] = b.g * lr; burstCol[bo + 2] = b.b * lr;
+        burstSiz[bi] = 0.20 * lr + 0.02;
+      } else if (burstPos[bo + 1] > -900) {
+        burstPos[bo + 1] = -999;
+        burstSiz[bi] = 0.001;
+      }
+    }
+    burstGeo.attributes.position.needsUpdate = true;
+    burstGeo.attributes.aColor.needsUpdate = true;
+    burstGeo.attributes.aSize.needsUpdate = true;
+
+    // ---- 树顶星跟着进度亮 ----
+    if (topStarMat) {
+      topStarMat.opacity = 0.30 + litR * 0.62 + G.burstFlash * 0.25;
+      var ps = 3.1 + litR * 0.8 + Math.sin(tGlobal * 1.5) * 0.09 + G.burstFlash * 1.5;
+      topStar.scale.set(ps, ps, 1);
+    }
+
+    // ---- 红环亮度 = 进度 ----
+    if (ringMat) ringMat.opacity = 0.14 + litR * 0.72 + G.burstFlash * 0.22;
+
+    // ---- 通用 uniform ----
+    window.__skyMat.uniforms.uTime.value = tGlobal;
+    snowMat.uniforms.uTime.value = tGlobal;
+
+    // 相机轻微视差：跟着提灯走一点，纵深就出来了
+    camera.position.x = lampX * 0.055;
+    camera.lookAt(lampX * 0.012, 1.25, 0);
+
+    // 雪下落
+    var sp = snowGeo.attributes.position.array;
+    for (var i2 = 0; i2 < N_SNOW; i2++) {
+      snowData[i2 * 2] -= 0.42 * dt;
+      if (snowData[i2 * 2] < -6.5) snowData[i2 * 2] += 19.5;
+      sp[i2 * 3 + 1] = snowData[i2 * 2];
+    }
+    snowGeo.attributes.position.needsUpdate = true;
+
+    if (G.state === 'play') updHUD();
+  }
+
+  var lastT = 0;
+  function loop(now) {
+    requestAnimationFrame(loop);
+    if (!lastT) lastT = now;
+    var dt = (now - lastT) / 1000;
+    lastT = now;
+    if (!(dt > 0)) dt = 1 / 60;
+    if (dt > 0.05) dt = 0.05;
+    step(dt);
+    renderer.render(scene, camera);
+  }
+
+  // ============================================================
+  //  UI
+  // ============================================================
+  function startGame() {
+    ensureAudio();
+    resetGame();
+    G.state = 'play';
+    G.spawnT = 0.5;
+    document.getElementById('startVeil').classList.add('hide');
+    document.getElementById('startVeil').style.display = 'none';
+    document.getElementById('overVeil').classList.add('hide');
+    document.body.classList.add('playing');
+    updHUD(true);
+    tone(392, 0.045, 0.9);
+    setTimeout(function () { tone(587.33, 0.035, 1.0); }, 130);
+  }
+
+  document.getElementById('btnStart').addEventListener('click', function (e) {
+    e.stopPropagation();
+    startGame();
+  });
+  document.getElementById('btnAgain').addEventListener('click', function (e) {
+    e.stopPropagation();
+    startGame();
+  });
+  document.getElementById('btnBack').addEventListener('click', function () {
+    location.href = 'index.html';
+  });
+
+  // 切走就暂停，不然回来游戏已经结算了
+  var pausedByBlur = false;
+  document.addEventListener('visibilitychange', function () {
+    if (document.hidden && G.state === 'play') {
+      pausedByBlur = true;
+      G.state = 'paused';
+    } else if (!document.hidden && pausedByBlur) {
+      pausedByBlur = false;
+      G.state = 'play';
+      lastT = 0;
+    }
+  });
+
+  // ---------- 启动 ----------
+  resize();
+  resetGame();
+  // 开场就让树有一点微光，不要全黑
+  for (var z0 = 0; z0 < 3; z0++) {
+    lightLit[z0] = 0.0;
+  }
+  requestAnimationFrame(loop);
+
+  // 验收开关：?auto 直接开打，?t=秒 快进
+  if (/[?&]win\b/.test(QS)) {
+    startGame();
+    for (var wi = 0; wi < LIGHT_N; wi++) { lightTgt[wi] = 1; lightLit[wi] = 1; }
+    G.lit = LIGHT_N;
+    checkWin();
+    lastT = 0;
+  } else if (/[?&]auto\b/.test(QS)) {
+    startGame();
+    var mt = /[?&]t=([\d.]+)/.exec(QS);
+    if (mt) {
+      var secs = parseFloat(mt[1]);
+      var n = Math.floor(secs / (1 / 60));
+      for (var q = 0; q < n; q++) step(1 / 60);
+      lastT = 0;
+    }
+  }
+})();
+</script>
+</body>
+</html>
